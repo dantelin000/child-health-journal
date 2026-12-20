@@ -61,7 +61,7 @@ SELECT r.id, r.uid, r.member_id, r.child, r.occurred, r.temperature, r.symptoms,
        r.care, r.notes, r.sleep_time, r.created, r.updated,
        coalesce(m.name, r.child) AS member_name,
        (SELECT count(*) FROM attachment a WHERE a.record_id = r.id) AS attachment_count,
-       (SELECT group_concat(a.filename, char(10)) FROM attachment a WHERE a.record_id = r.id) AS attachment_names
+       coalesce((SELECT group_concat(a.filename, char(10)) FROM attachment a WHERE a.record_id = r.id), '') AS attachment_names
 FROM record r LEFT JOIN family_member m ON m.id = r.member_id
 ORDER BY r.occurred DESC, r.id DESC;
 

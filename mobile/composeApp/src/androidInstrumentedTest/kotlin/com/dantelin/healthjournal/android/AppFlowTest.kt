@@ -42,7 +42,7 @@ class AppFlowTest {
         rule.onNodeWithContentDescription(s.back).performClick()
 
         // New record with temperature and a quick symptom.
-        rule.onNodeWithText(s.newRecord).performClick()
+        rule.onNodeWithText(s.newRecord, useUnmergedTree = true).performClick()
         waitFor("Test Kid", substring = true)
         rule.onNodeWithTag("temperature").performTextInput("38.2 °C")
         rule.onNodeWithText(s.symptomLabel("cough"), substring = true).performClick()
