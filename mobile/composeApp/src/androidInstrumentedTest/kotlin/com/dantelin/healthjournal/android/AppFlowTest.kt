@@ -48,7 +48,8 @@ class AppFlowTest {
         rule.onNodeWithText(s.symptomLabel("cough"), substring = true).performClick()
         rule.shot("04-edit-record")
         rule.onNodeWithText(s.save).performClick()
-        waitFor("38.2 °C", substring = true)
+        waitFor(s.copyLast) // only on the home list
+        rule.onNodeWithText("38.2 °C", substring = true).assertExists()
         rule.onNodeWithText("Cough", substring = true).assertExists()
         rule.shot("05-home-one-record")
 
@@ -57,7 +58,8 @@ class AppFlowTest {
         waitFor(s.editRecord)
         rule.onNodeWithTag("notes").performTextInput("Drank water")
         rule.onNodeWithText(s.save).performClick()
-        waitFor("Drank water", substring = true)
+        waitFor(s.copyLast)
+        rule.onNodeWithText("Drank water", substring = true).assertExists()
 
         // Copy the last record.
         rule.onNodeWithText(s.copyLast).performClick()
