@@ -59,26 +59,27 @@ android {
         applicationId = "com.dantelin.healthjournal"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("VERSION_NAME") ?: "0.1.0-dev"
     }
 
-    signingConfigs {
-        getByName("debug") {
-            // Shared debug key so each CI build installs over the previous one.
-            storeFile = rootProject.file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+    // Release signing key comes from GitHub encrypted secrets, never from the repository.
+    val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    val keystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    val releaseSigning = if (!keystorePath.isNullOrBlank() && !keystorePassword.isNullOrBlank()) {
+        signingConfigs.create("release") {
+            storeFile = file(keystorePath)
+            storeType = "pkcs12"
+            storePassword = keystorePassword
+            keyAlias = "healthjournal"
+            keyPassword = keystorePassword
         }
-    }
+    } else null
 
     buildTypes {
-        getByName("debug") {
-            signingConfig = signingConfigs.getByName("debug")
-        }
         getByName("release") {
             isMinifyEnabled = false
+            signingConfig = releaseSigning
         }
     }
 
