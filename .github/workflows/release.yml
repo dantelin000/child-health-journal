@@ -1,9 +1,12 @@
 name: Android release
 
-# Push a tag such as v0.1.0 to build a signed APK and publish it as a GitHub Release.
+# Each push to main that changes mobile/VERSION (or the app) publishes v<VERSION> once.
+# Bump mobile/VERSION to publish a new release.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["mobile/**", ".github/workflows/release.yml"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -16,12 +19,29 @@ jobs:
         working-directory: mobile
     steps:
       - uses: actions/checkout@v4
+      - name: Check version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v$VERSION already exists; bump mobile/VERSION to publish a new one."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-java@v4
+        if: steps.version.outputs.skip == 'false'
         with:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+        if: steps.version.outputs.skip == 'false'
       - name: Restore signing key from secrets
+        if: steps.version.outputs.skip == 'false'
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -31,26 +51,34 @@ jobs:
             exit 1
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+          keytool -list -keystore "$RUNNER_TEMP/release.p12" -storetype PKCS12 -storepass "$KEYSTORE_PASSWORD" -alias healthjournal >/dev/null \
+            || { echo "::error::The keystore must be PKCS12 with alias 'healthjournal' and the same store/key password."; exit 1; }
       - name: Unit tests
+        if: steps.version.outputs.skip == 'false'
         run: ./gradlew --no-daemon :composeApp:testDebugUnitTest
       - name: Build signed APK
+        if: steps.version.outputs.skip == 'false'
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.p12
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          VERSION_NAME: ${{ github.ref_name }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
           VERSION_CODE: ${{ github.run_number }}
         run: |
           ./gradlew --no-daemon :composeApp:assembleRelease
           test -f composeApp/build/outputs/apk/release/composeApp-release.apk
-          cp composeApp/build/outputs/apk/release/composeApp-release.apk "health-journal-${GITHUB_REF_NAME}.apk"
+          cp composeApp/build/outputs/apk/release/composeApp-release.apk "health-journal-${{ steps.version.outputs.tag }}.apk"
       - name: Remove signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/release.p12"
       - name: Publish release
+        if: steps.version.outputs.skip == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "health-journal-${GITHUB_REF_NAME}.apk" \
-            --title "家庭健康记录 安卓版 $GITHUB_REF_NAME" \
-            --notes "原生安卓版。资料加密只存在手机本机，不连网。下载 APK 后在手机上安装（需要允许安装未知来源应用）。卸载会删除本机全部资料，换手机前请先在 设置 → 记录转移 导出加密备份。" \
+          gh release create "$TAG" "health-journal-$TAG.apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "家庭健康记录 安卓版 $TAG" \
+            --notes "原生安卓版。资料加密只存在手机本机，app 不联网。下载 APK 后在手机上安装（需要允许安装未知来源应用）。卸载会删除本机全部资料，换手机前请先在 设置 → 记录转移 导出加密备份。" \
             --prerelease

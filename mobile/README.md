@@ -13,7 +13,7 @@ Compose Multiplatform（Kotlin）原生 app。资料只存在手机本机：SQLC
 ## 构建
 
 - 推送到 `android-app` 分支：GitHub Actions 运行单元测试并产出 debug APK（Actions artifact）。
-- 推送 `v*` 标签：用仓库 Secrets 里的签名钥匙打包正式 APK，并发布为 GitHub Release。
+- 推送到 `main`：如果 `mobile/VERSION` 里的版本还没发布过，就用仓库 Secrets 里的签名钥匙打包正式 APK，并发布为 GitHub Release `v<版本>`。要发新版，改 `mobile/VERSION`。
 
 签名钥匙不放进仓库。需要在 Settings → Secrets and variables → Actions 添加：
 
