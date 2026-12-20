@@ -1,0 +1,10 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+*.apk
+
+# Kotlin package named "data" (the repo root ignores runtime data/ folders)
+!/composeApp/src/commonMain/kotlin/com/dantelin/healthjournal/data/

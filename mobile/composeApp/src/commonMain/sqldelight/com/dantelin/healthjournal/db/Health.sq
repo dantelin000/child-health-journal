@@ -1,0 +1,108 @@
+CREATE TABLE family_member (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    relationship TEXT NOT NULL DEFAULT '',
+    birthday TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE record (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    uid TEXT NOT NULL UNIQUE,
+    member_id INTEGER REFERENCES family_member(id),
+    child TEXT NOT NULL,
+    occurred TEXT NOT NULL,
+    temperature TEXT NOT NULL DEFAULT '',
+    symptoms TEXT NOT NULL DEFAULT '',
+    medication TEXT NOT NULL DEFAULT '',
+    care TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    sleep_time TEXT NOT NULL DEFAULT '',
+    created TEXT NOT NULL,
+    updated TEXT NOT NULL
+);
+
+CREATE INDEX record_occurred ON record(occurred DESC, id DESC);
+
+CREATE TABLE attachment (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    record_id INTEGER NOT NULL REFERENCES record(id),
+    filename TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    file_key TEXT NOT NULL UNIQUE,
+    created TEXT NOT NULL
+);
+
+CREATE INDEX attachment_record ON attachment(record_id, id);
+
+allMembers:
+SELECT * FROM family_member ORDER BY id;
+
+memberById:
+SELECT * FROM family_member WHERE id = ?;
+
+memberByName:
+SELECT * FROM family_member WHERE name = ?;
+
+insertMember:
+INSERT INTO family_member(name, relationship, birthday, notes) VALUES (?, ?, ?, ?);
+
+updateMember:
+UPDATE family_member SET name = ?, relationship = ?, birthday = ?, notes = ? WHERE id = ?;
+
+memberRecordCount:
+SELECT count(*) FROM record WHERE member_id = ?;
+
+deleteMember:
+DELETE FROM family_member WHERE id = ?;
+
+allRecords:
+SELECT r.id, r.uid, r.member_id, r.child, r.occurred, r.temperature, r.symptoms, r.medication,
+       r.care, r.notes, r.sleep_time, r.created, r.updated,
+       coalesce(m.name, r.child) AS member_name,
+       (SELECT count(*) FROM attachment a WHERE a.record_id = r.id) AS attachment_count,
+       (SELECT group_concat(a.filename, char(10)) FROM attachment a WHERE a.record_id = r.id) AS attachment_names
+FROM record r LEFT JOIN family_member m ON m.id = r.member_id
+ORDER BY r.occurred DESC, r.id DESC;
+
+recordById:
+SELECT * FROM record WHERE id = ?;
+
+recordIdByUid:
+SELECT id FROM record WHERE uid = ?;
+
+latestRecord:
+SELECT * FROM record ORDER BY occurred DESC, id DESC LIMIT 1;
+
+insertRecord:
+INSERT INTO record(uid, member_id, child, occurred, temperature, symptoms, medication, care, notes, sleep_time, created, updated)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateRecord:
+UPDATE record SET member_id = ?, child = ?, occurred = ?, temperature = ?, symptoms = ?,
+    medication = ?, care = ?, notes = ?, sleep_time = ?, updated = ?
+WHERE id = ?;
+
+deleteRecord:
+DELETE FROM record WHERE id = ?;
+
+lastId:
+SELECT last_insert_rowid();
+
+attachmentsForRecord:
+SELECT * FROM attachment WHERE record_id = ? ORDER BY id;
+
+allAttachments:
+SELECT * FROM attachment ORDER BY id;
+
+attachmentCount:
+SELECT count(*) FROM attachment WHERE record_id = ?;
+
+insertAttachment:
+INSERT INTO attachment(record_id, filename, size, file_key, created) VALUES (?, ?, ?, ?, ?);
+
+deleteAttachment:
+DELETE FROM attachment WHERE id = ?;
+
+deleteAttachmentsForRecord:
+DELETE FROM attachment WHERE record_id = ?;
