@@ -3,7 +3,6 @@ package com.dantelin.healthjournal.android
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.performScrollTo
-import androidx.test.espresso.Espresso
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -38,8 +37,6 @@ class AppFlowTest {
         rule.onNodeWithContentDescription(s.settings).performClick()
         rule.onNodeWithText(s.addMember).performClick()
         rule.onNodeWithTag("memberName").performTextInput("Test Kid")
-        Espresso.closeSoftKeyboard()
-        rule.waitForIdle()
         rule.shot("02-member-edit")
         rule.onNodeWithText(s.saveMember).performClick()
         waitFor("Test Kid")
@@ -49,13 +46,13 @@ class AppFlowTest {
         // New record with temperature and a quick symptom.
         rule.onNodeWithText(s.newRecord, useUnmergedTree = true).performClick()
         waitFor("Test Kid", substring = true)
-        rule.onNodeWithTag("temperature").performTextInput("38.2 °C")
-        Espresso.closeSoftKeyboard() // the keyboard moves the layout while it slides away
-        rule.waitForIdle()
+        // Tap the chip before typing, so the on-screen keyboard can't move it.
         val cough = rule.onNodeWithText(s.symptomLabel("cough"), substring = true)
         cough.performScrollTo()
         cough.performClick()
         rule.waitUntil(5_000) { runCatching { cough.assertIsSelected() }.isSuccess }
+        rule.onNodeWithTag("temperature").performScrollTo()
+        rule.onNodeWithTag("temperature").performTextInput("38.2 °C")
         rule.shot("04-edit-record")
         rule.onNodeWithText(s.save).performClick()
         waitFor(s.copyLast) // only on the home list
@@ -68,8 +65,6 @@ class AppFlowTest {
         waitFor(s.editRecord)
         rule.onNodeWithTag("notes").performScrollTo()
         rule.onNodeWithTag("notes").performTextInput("Drank water")
-        Espresso.closeSoftKeyboard()
-        rule.waitForIdle()
         rule.onNodeWithText(s.save).performClick()
         waitFor(s.copyLast)
         rule.onNodeWithText("Drank water", substring = true).assertExists()
