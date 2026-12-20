@@ -50,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +71,7 @@ import com.dantelin.healthjournal.domain.parseSleep
 import com.dantelin.healthjournal.domain.splitSymptoms
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
+import com.dantelin.healthjournal.i18n.LocalStrings
 
 private data class Form(
     val memberId: Long? = null,
@@ -89,6 +91,7 @@ private data class Form(
 
 @Composable
 fun EditScreen(repository: Repository, platform: PlatformActions, navigator: Navigator, screen: Screen.Edit) {
+    val s = LocalStrings.current
     val members by repository.members.collectAsState(emptyList())
     val scope = rememberCoroutineScope()
     var form by remember(screen) { mutableStateOf(Form()) }
@@ -152,16 +155,16 @@ fun EditScreen(repository: Repository, platform: PlatformActions, navigator: Nav
             notes = form.notes,
             sleepTime = sleep,
         )
-        busy = "正在保存…"
+        busy = s.saving
         scope.launch {
             try {
                 repository.saveRecord(screen.recordId, draft, added.toList(), removed.toSet())
                 navigator.backInterceptor = null
                 navigator.pop()
             } catch (failure: UserError) {
-                error = failure.message ?: "保存失败"
+                error = failure.text(s)
             } catch (failure: Exception) {
-                error = "保存失败：${failure.message}"
+                error = s.saveFailedWith(failure.message ?: "")
             } finally {
                 busy = null
             }
@@ -173,35 +176,35 @@ fun EditScreen(repository: Repository, platform: PlatformActions, navigator: Nav
             try {
                 val files = pick()
                 val total = saved.size - removed.size + added.size + files.size
-                if (total > MAX_RECORD_ATTACHMENTS) throw UserError("每条记录最多保存 20 个病例单，请新建另一条记录。")
+                if (total > MAX_RECORD_ATTACHMENTS) throw UserError { it.errTooManyFiles }
                 added.addAll(files)
                 error = ""
             } catch (failure: UserError) {
-                error = failure.message ?: ""
+                error = failure.text(s)
             }
         }
     }
 
     ScreenScaffold(
         title = when {
-            editing -> "编辑记录"
-            screen.copyFrom != null -> "检查并保存新记录"
-            else -> "新增记录"
+            editing -> s.editRecord
+            screen.copyFrom != null -> s.checkCopiedRecord
+            else -> s.newRecord
         },
         onBack = { navigator.back() },
         actions = {
-            TextButton(onClick = { save() }, enabled = initial != null && busy == null) { Text("保存") }
+            TextButton(onClick = { save() }, enabled = initial != null && busy == null) { Text(s.save) }
             if (editing) {
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "更多") }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, s.more) }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
-                            text = { Text("复制为新记录") },
+                            text = { Text(s.copyAsNew) },
                             leadingIcon = { Icon(Icons.Default.ContentCopy, null) },
                             onClick = { menu = false; navigator.push(Screen.Edit(copyFrom = screen.recordId)) },
                         )
                         DropdownMenuItem(
-                            text = { Text("删除这条记录") },
+                            text = { Text(s.deleteRecord) },
                             leadingIcon = { Icon(Icons.Default.Delete, null) },
                             onClick = { menu = false; dialog = "delete" },
                         )
@@ -216,24 +219,24 @@ fun EditScreen(repository: Repository, platform: PlatformActions, navigator: Nav
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (screen.copyFrom != null) {
-                Hint("已带入所选记录的家人和文字内容，时间设为现在。请检查，尤其是体温和用药；病例单不会复制。点“保存”后才会新增。")
+                Hint(s.copiedHint)
             }
             if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
             if (members.isEmpty() && form.legacyChild.isEmpty()) {
-                OutlinedButton(onClick = { navigator.push(Screen.Settings) }) { Text("还没有家人，先到设置添加") }
+                OutlinedButton(onClick = { navigator.push(Screen.Settings) }) { Text(s.noMembersGoSettings) }
             }
 
             val choices = buildList {
-                if (form.legacyChild.isNotEmpty()) add(Choice<Long?>(null, "${form.legacyChild}（原记录称呼）"))
+                if (form.legacyChild.isNotEmpty()) add(Choice<Long?>(null, s.legacyName(form.legacyChild)))
                 members.forEach { add(Choice<Long?>(it.id, it.label)) }
             }
-            DropdownField("家人 *", form.memberId, choices, Modifier.fillMaxWidth()) { form = form.copy(memberId = it) }
+            DropdownField(s.memberRequired, form.memberId, choices, Modifier.fillMaxWidth()) { form = form.copy(memberId = it) }
 
             var pickDate by remember { mutableStateOf(false) }
             var pickTime by remember { mutableStateOf(false) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PickerField("记录日期 *", form.occurred.date.toString(), modifier = Modifier.weight(1f)) { pickDate = true }
-                PickerField("时间 *", clock(form.occurred.hour, form.occurred.minute), modifier = Modifier.weight(1f)) {
+                PickerField(s.recordDate, form.occurred.date.toString(), modifier = Modifier.weight(1f)) { pickDate = true }
+                PickerField(s.recordTime, clock(form.occurred.hour, form.occurred.minute), modifier = Modifier.weight(1f)) {
                     pickTime = true
                 }
             }
@@ -247,26 +250,26 @@ fun EditScreen(repository: Repository, platform: PlatformActions, navigator: Nav
 
             OutlinedTextField(
                 form.temperature, { form = form.copy(temperature = it) },
-                label = { Text("体温") }, placeholder = { Text("例如：38.2 °C，耳温") },
-                singleLine = true, modifier = Modifier.fillMaxWidth(),
+                label = { Text(s.temperature) }, placeholder = { Text(s.temperatureHint) },
+                singleLine = true, modifier = Modifier.fillMaxWidth().testTag("temperature"),
             )
 
             OutlinedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("🌙 睡眠时间（可留空）", style = MaterialTheme.typography.titleSmall)
+                    Text(s.sleepSection, style = MaterialTheme.typography.titleSmall)
                     if (form.sleepLegacy.isNotEmpty()) {
-                        Text("原有睡眠记录：${form.sleepLegacy}", style = MaterialTheme.typography.bodyMedium)
+                        Text(s.legacySleep(form.sleepLegacy), style = MaterialTheme.typography.bodyMedium)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(form.replaceSleep, { form = form.copy(replaceSleep = it) })
-                            Text("用下面选择的时间替换原有睡眠记录")
+                            Text(s.replaceSleep)
                         }
                     }
                     var pickStart by remember { mutableStateOf(false) }
                     var pickEnd by remember { mutableStateOf(false) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PickerField("入睡时间", form.sleepStart, "--:--", Modifier.weight(1f),
+                        PickerField(s.sleepStart, form.sleepStart, "--:--", Modifier.weight(1f),
                             onClear = { form = form.copy(sleepStart = "") }) { pickStart = true }
-                        PickerField("醒来时间", form.sleepEnd, "--:--", Modifier.weight(1f),
+                        PickerField(s.sleepEnd, form.sleepEnd, "--:--", Modifier.weight(1f),
                             onClear = { form = form.copy(sleepEnd = "") }) { pickEnd = true }
                     }
                     if (pickStart) {
@@ -277,13 +280,13 @@ fun EditScreen(repository: Repository, platform: PlatformActions, navigator: Nav
                         val (h, m) = form.sleepEnd.ifEmpty { "07:00" }.split(":").map { it.toInt() }
                         TimePickDialog(h, m, { pickEnd = false }) { hh, mm -> form = form.copy(sleepEnd = clock(hh, mm)) }
                     }
-                    Hint("可以只填一个。醒来时间早于入睡时间时按次日计算。")
+                    Hint(s.sleepHint)
                 }
             }
 
             OutlinedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("症状（可多选）", style = MaterialTheme.typography.titleSmall)
+                    Text(s.symptomSection, style = MaterialTheme.typography.titleSmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SYMPTOM_OPTIONS.forEach { option ->
                             val on = option.key in form.symptoms
@@ -292,27 +295,27 @@ fun EditScreen(repository: Repository, platform: PlatformActions, navigator: Nav
                                 onClick = {
                                     form = form.copy(symptoms = if (on) form.symptoms - option.key else form.symptoms + option.key)
                                 },
-                                label = { Text("${option.icon} ${option.label}") },
+                                label = { Text("${option.icon} ${s.symptomLabel(option.key)}") },
                             )
                         }
                     }
                     OutlinedTextField(
                         form.symptomDetails, { form = form.copy(symptomDetails = it) },
-                        label = { Text("其他症状 / 补充说明") },
-                        placeholder = { Text("何时开始、持续多久、咳嗽频率等") },
+                        label = { Text(s.symptomDetails) },
+                        placeholder = { Text(s.symptomDetailsHint) },
                         minLines = 2, modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
 
-            OutlinedTextField(form.medication, { form = form.copy(medication = it) }, label = { Text("用药") },
-                placeholder = { Text("药名、剂量、用药时间及反应") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(form.care, { form = form.copy(care = it) }, label = { Text("就医与护理") },
-                placeholder = { Text("就诊情况、检查结果、护理措施") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(form.notes, { form = form.copy(notes = it) }, label = { Text("备注") },
-                placeholder = { Text("饮水、精神状态或其他观察") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(form.medication, { form = form.copy(medication = it) }, label = { Text(s.medicationField) },
+                placeholder = { Text(s.medicationHint) }, minLines = 2, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(form.care, { form = form.copy(care = it) }, label = { Text(s.careField) },
+                placeholder = { Text(s.careHint) }, minLines = 2, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(form.notes, { form = form.copy(notes = it) }, label = { Text(s.notesField) },
+                placeholder = { Text(s.notesHint) }, minLines = 2, modifier = Modifier.fillMaxWidth().testTag("notes"))
 
-            Text("病例单（${saved.size - removed.size + added.size} / $MAX_RECORD_ATTACHMENTS）", style = MaterialTheme.typography.titleSmall)
+            Text(s.documentsCount(saved.size - removed.size + added.size, MAX_RECORD_ATTACHMENTS), style = MaterialTheme.typography.titleSmall)
             saved.forEach { file ->
                 val gone = file.id in removed
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -320,7 +323,7 @@ fun EditScreen(repository: Repository, platform: PlatformActions, navigator: Nav
                         onClick = {
                             scope.launch {
                                 runCatching { platform.openAttachment(file.filename, repository.readAttachment(file)) }
-                                    .onFailure { error = "打不开病例单：${it.message}" }
+                                    .onFailure { error = s.cannotOpen(it.message ?: "") }
                             }
                         },
                         enabled = !gone,
@@ -334,28 +337,28 @@ fun EditScreen(repository: Repository, platform: PlatformActions, navigator: Nav
                     }
                     Hint(formatSize(file.size))
                     IconButton(onClick = { if (gone) removed.remove(file.id) else removed.add(file.id) }) {
-                        Icon(if (gone) Icons.Default.Undo else Icons.Default.Close, if (gone) "撤销删除" else "删除")
+                        Icon(if (gone) Icons.Default.Undo else Icons.Default.Close, if (gone) s.undoDelete else s.delete)
                     }
                 }
             }
             added.forEachIndexed { index, file ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("新：${file.filename}", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(s.newFile(file.filename), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Hint(formatSize(file.bytes.size.toLong()))
-                    IconButton(onClick = { added.removeAt(index) }) { Icon(Icons.Default.Close, "移除") }
+                    IconButton(onClick = { added.removeAt(index) }) { Icon(Icons.Default.Close, s.remove) }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { addFiles { platform.pickFiles() } }) {
-                    Icon(Icons.Default.AttachFile, null); Spacer(Modifier.width(6.dp)); Text("选文件")
+                    Icon(Icons.Default.AttachFile, null); Spacer(Modifier.width(6.dp)); Text(s.pickFiles)
                 }
                 OutlinedButton(onClick = { addFiles { listOfNotNull(platform.takePhoto()) } }) {
-                    Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(6.dp)); Text("拍照")
+                    Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(6.dp)); Text(s.takePhoto)
                 }
             }
-            Hint("支持 PDF、JPG、PNG、WebP；每个最多 10 MB，每条记录最多 20 个。病例单加密保存在本机。")
+            Hint(s.attachmentHint)
             Button(onClick = { save() }, enabled = initial != null && busy == null, modifier = Modifier.fillMaxWidth()) {
-                Text("保存记录")
+                Text(s.saveRecord)
             }
             Spacer(Modifier.padding(24.dp))
         }
@@ -363,9 +366,9 @@ fun EditScreen(repository: Repository, platform: PlatformActions, navigator: Nav
 
     busy?.let { BusyOverlay(it) }
     when (dialog) {
-        "discard" -> ConfirmDialog("放弃修改？", "这条记录还有没保存的内容。", "放弃", danger = true,
+        "discard" -> ConfirmDialog(s.discardTitle, s.discardBody, s.discard, danger = true,
             onDismiss = { dialog = null }) { navigator.backInterceptor = null; navigator.pop() }
-        "delete" -> ConfirmDialog("删除这条记录？", "记录和它的病例单都会从这台手机删除，不能恢复。", "删除", danger = true,
+        "delete" -> ConfirmDialog(s.deleteRecordTitle, s.deleteRecordBody, s.delete, danger = true,
             onDismiss = { dialog = null }) {
             scope.launch {
                 repository.deleteRecord(screen.recordId!!)

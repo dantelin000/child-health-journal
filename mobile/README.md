@@ -1,4 +1,4 @@
-# 家庭健康记录 · 安卓版
+# 家庭健康记录 · 安卓版（Family Health Record）
 
 Compose Multiplatform（Kotlin）原生 app。资料只存在手机本机：SQLCipher 加密数据库，病例单为 AES-GCM 加密文件，密钥由 Android Keystore 保护。app 没有联网权限。
 

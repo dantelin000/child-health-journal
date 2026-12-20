@@ -32,6 +32,9 @@ import com.dantelin.healthjournal.data.UserError
 import com.dantelin.healthjournal.data.mimeType
 import com.dantelin.healthjournal.data.validateAttachment
 import com.dantelin.healthjournal.domain.today
+import com.dantelin.healthjournal.i18n.AppLanguage
+import com.dantelin.healthjournal.i18n.Strings
+import com.dantelin.healthjournal.i18n.stringsFor
 import com.dantelin.healthjournal.ui.App
 import com.dantelin.healthjournal.ui.LockScreen
 import com.dantelin.healthjournal.ui.Navigator
@@ -46,6 +49,8 @@ class MainActivity : FragmentActivity(), PlatformActions {
     private lateinit var repository: Repository
     private val navigator = Navigator()
     private var locked by mutableStateOf(false)
+    private var languageState by mutableStateOf(AppLanguage.SYSTEM)
+    private val strings: Strings get() = stringsFor(languageState, systemLanguageTag())
     private var stoppedAt = 0L
     private var waitingForResult = false
     private var prompting = false
@@ -75,13 +80,14 @@ class MainActivity : FragmentActivity(), PlatformActions {
         File(cacheDir, "camera").deleteRecursively()
         File(cacheDir, "import").deleteRecursively()
         repository = Storage.repository(this)
+        languageState = AppLanguage.fromCode(prefs.getString("language", null))
         locked = lockActive()
         setContent {
             if (locked) {
-                LockScreen(::authenticate)
+                LockScreen(strings, ::authenticate)
             } else {
                 BackHandler(enabled = navigator.canGoBack) { navigator.back() }
-                App(repository, this, navigator)
+                App(repository, this, strings, navigator)
             }
         }
     }
@@ -111,6 +117,18 @@ class MainActivity : FragmentActivity(), PlatformActions {
 
     private fun lockActive() = lockEnabled
 
+    private fun systemLanguageTag(): String {
+        val locales = resources.configuration.locales
+        return (if (locales.isEmpty) java.util.Locale.getDefault() else locales[0]).toLanguageTag()
+    }
+
+    override var language: AppLanguage
+        get() = languageState
+        set(value) {
+            languageState = value
+            prefs.edit().putString("language", value.code).apply()
+        }
+
     private fun authenticate() {
         if (prompting) return
         if (!lockActive()) { locked = false; return }
@@ -127,8 +145,8 @@ class MainActivity : FragmentActivity(), PlatformActions {
         })
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle("解锁家庭健康记录")
-                .setSubtitle("用指纹、面容或手机锁屏密码")
+                .setTitle(strings.unlockPromptTitle)
+                .setSubtitle(strings.unlockPromptSubtitle)
                 .setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
                 .build(),
         )
@@ -159,9 +177,9 @@ class MainActivity : FragmentActivity(), PlatformActions {
                 val n = input.read(buffer)
                 if (n < 0) break
                 out.write(buffer, 0, n)
-                if (out.size() > limit) throw UserError("每个病例单不能超过 10 MB。")
+                if (out.size() > limit) throw UserError { it.errFileTooBig }
             }
-        } ?: throw UserError("读不到所选文件。")
+        } ?: throw UserError { it.errReadFile }
         return out.toByteArray()
     }
 
@@ -200,7 +218,7 @@ class MainActivity : FragmentActivity(), PlatformActions {
                     bitmap.recycle()
                     sample *= 2
                 }
-                val name = "照片-${today()}-${System.currentTimeMillis() % 100000}.jpg"
+                val name = strings.photoName(today().toString(), System.currentTimeMillis() % 100000)
                 NewAttachment(validateAttachment(name, bytes), bytes)
             } finally {
                 file.delete()
@@ -219,10 +237,10 @@ class MainActivity : FragmentActivity(), PlatformActions {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         try {
             waitingForResult = true
-            startActivity(Intent.createChooser(intent, "打开病例单"))
+            startActivity(Intent.createChooser(intent, strings.openDocument))
         } catch (ignored: ActivityNotFoundException) {
             waitingForResult = false
-            Toast.makeText(this, "手机上没有能打开这个文件的应用。", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, strings.noViewer, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -235,16 +253,16 @@ class MainActivity : FragmentActivity(), PlatformActions {
 
     override suspend fun exportBackup(password: String): String? {
         val deferred = CompletableDeferred<Uri?>().also { pendingCreate = it }
-        val uri = awaitResult(deferred) { createDoc.launch("家庭健康记录-${today()}.chjbackup") } ?: return null
+        val uri = awaitResult(deferred) { createDoc.launch(strings.backupFileName(today().toString())) } ?: return null
         return withContext(Dispatchers.IO) {
-            val stream = contentResolver.openOutputStream(uri, "wt") ?: throw UserError("无法写入所选位置。")
+            val stream = contentResolver.openOutputStream(uri, "wt") ?: throw UserError { it.errWriteFile }
             val (members, records, documents) = try {
                 BackupCodec.export(repository, password, stream)
             } catch (failure: Throwable) {
                 runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, uri) }
                 throw failure
             }
-            "已导出 $members 位家人、$records 条记录、$documents 个病例单。请把文件和密码分开保存。"
+            strings.exportDone(members, records, documents)
         }
     }
 
@@ -252,8 +270,8 @@ class MainActivity : FragmentActivity(), PlatformActions {
         val deferred = CompletableDeferred<Uri?>().also { pendingOne = it }
         val uri = awaitResult(deferred) { openOne.launch(arrayOf("*/*")) } ?: return null
         return withContext(Dispatchers.IO) {
-            val stream = contentResolver.openInputStream(uri) ?: throw UserError("读不到所选文件。")
-            BackupCodec.import(repository, password, stream)
+            val stream = contentResolver.openInputStream(uri) ?: throw UserError { it.errReadFile }
+            BackupCodec.import(repository, password, stream).let { strings.importDone(it.added, it.documents, it.skipped, it.members) }
         }
     }
 
@@ -265,8 +283,8 @@ class MainActivity : FragmentActivity(), PlatformActions {
             val copy = File(dir, "server.sqlite3")
             try {
                 contentResolver.openInputStream(uri)?.use { input -> copy.outputStream().use { input.copyTo(it) } }
-                    ?: throw UserError("读不到所选文件。")
-                ServerImport.import(repository, copy)
+                    ?: throw UserError { it.errReadFile }
+                ServerImport.import(repository, copy).let { strings.serverImportDone(it.added, it.documents, it.skipped, it.members) }
             } finally {
                 dir.deleteRecursively()
             }

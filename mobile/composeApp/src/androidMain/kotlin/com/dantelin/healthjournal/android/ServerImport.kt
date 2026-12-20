@@ -12,17 +12,17 @@ import java.io.File
 object ServerImport {
     private const val READ_CHUNK = 1024 * 1024 // stays below Android's 2 MB cursor window
 
-    fun import(repository: Repository, file: File): String {
+    fun import(repository: Repository, file: File): ImportCounts {
         val header = file.inputStream().use { input -> ByteArray(16).also { input.read(it) } }
-        if (!header.decodeToString().startsWith("SQLite format 3")) throw UserError("这不是 SQLite 数据库文件。")
+        if (!header.decodeToString().startsWith("SQLite format 3")) throw UserError { it.errNotSqlite }
         val db = try {
             SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
         } catch (failure: Exception) {
-            throw UserError("打不开这个数据库文件：${failure.message}")
+            throw UserError { it.errOpenDb(failure.message ?: "") }
         }
         db.use { source ->
             val tables = source.strings("SELECT name FROM sqlite_master WHERE type='table'").toSet()
-            if ("records" !in tables) throw UserError("这个数据库里没有健康记录表，请确认选的是 health.sqlite3。")
+            if ("records" !in tables) throw UserError { it.errNoRecordsTable }
             val recordColumns = source.strings("SELECT name FROM pragma_table_info('records')").toSet()
 
             val members = mutableMapOf<Long, Long>()
@@ -73,7 +73,7 @@ object ServerImport {
                     documents += attachments.size
                 }
             }
-            return "从旧服务器导入了 $added 条记录、$documents 个病例单；$skipped 条之前已导入，已跳过。家人共 ${members.size} 位。"
+            return ImportCounts(added, documents, skipped, members.size)
         }
     }
 

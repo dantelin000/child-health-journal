@@ -30,6 +30,13 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
+        getByName("androidInstrumentedTest").dependencies {
+            implementation("androidx.test:runner:1.6.2")
+            implementation("androidx.test.ext:junit:1.2.1")
+            implementation("androidx.test.services:storage:1.5.0")
+            implementation("androidx.compose.ui:ui-test-junit4-android:1.8.2")
+            implementation(kotlin("test"))
+        }
         androidMain.dependencies {
             implementation("androidx.activity:activity-compose:1.10.1")
             implementation("androidx.fragment:fragment-ktx:1.8.6")
@@ -60,7 +67,10 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
-        versionName = System.getenv("VERSION_NAME") ?: "0.1.0-dev"
+        versionName = System.getenv("VERSION_NAME") ?: "0.2.0-dev"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Lets tests save screenshots that Gradle copies off the emulator.
+        testInstrumentationRunnerArguments["useTestStorageService"] = "true"
     }
 
     // Release signing key comes from GitHub encrypted secrets, never from the repository.
@@ -91,4 +101,9 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+}
+
+dependencies {
+    debugImplementation("androidx.compose.ui:ui-test-manifest:1.8.2")
+    androidTestUtil("androidx.test.services:test-services:1.5.0")
 }

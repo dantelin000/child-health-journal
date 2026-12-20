@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.dantelin.healthjournal.data.Repository
-import com.dantelin.healthjournal.domain.formatMinutes
 import com.dantelin.healthjournal.domain.occurredDate
 import com.dantelin.healthjournal.domain.parseSleep
 import com.dantelin.healthjournal.domain.sleepMinutes
@@ -32,9 +31,11 @@ import com.dantelin.healthjournal.domain.today
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
+import com.dantelin.healthjournal.i18n.LocalStrings
 
 @Composable
 fun SleepScreen(repository: Repository, navigator: Navigator) {
+    val s = LocalStrings.current
     val records by repository.records.collectAsState(emptyList())
     val members by repository.members.collectAsState(emptyList())
     var member by remember { mutableStateOf<Long?>(null) }
@@ -53,7 +54,7 @@ fun SleepScreen(repository: Repository, navigator: Navigator) {
     }
     val counted = rows.mapNotNull { it.third }
 
-    ScreenScaffold("睡眠统计", onBack = { navigator.back() }) { padding ->
+    ScreenScaffold(s.sleepReport, onBack = { navigator.back() }) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 0.dp, 16.dp, 32.dp),
@@ -61,41 +62,41 @@ fun SleepScreen(repository: Repository, navigator: Navigator) {
         ) {
             item {
                 DropdownField(
-                    "家人", member,
-                    listOf(Choice<Long?>(null, "全部家人")) + members.map { Choice<Long?>(it.id, it.name) },
+                    s.member, member,
+                    listOf(Choice<Long?>(null, s.allMembers)) + members.map { Choice<Long?>(it.id, it.name) },
                     Modifier.fillMaxWidth(),
                 ) { member = it }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PickerField("开始日期", start?.toString() ?: "", modifier = Modifier.weight(1f), onClear = { start = null }) { picking = "start" }
-                    PickerField("结束日期", end?.toString() ?: "", modifier = Modifier.weight(1f), onClear = { end = null }) { picking = "end" }
+                    PickerField(s.startDate, start?.toString() ?: "", modifier = Modifier.weight(1f), onClear = { start = null }) { picking = "start" }
+                    PickerField(s.endDate, end?.toString() ?: "", modifier = Modifier.weight(1f), onClear = { end = null }) { picking = "end" }
                 }
-                TextButton(onClick = { start = today().minus(DatePeriod(days = 29)); end = today() }) { Text("最近 30 天") }
+                TextButton(onClick = { start = today().minus(DatePeriod(days = 29)); end = today() }) { Text(s.last30Days) }
             }
             if (invalid) {
-                item { Text("开始日期不能晚于结束日期。", color = MaterialTheme.colorScheme.error) }
+                item { Text(s.startAfterEnd, color = MaterialTheme.colorScheme.error) }
             } else {
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Card(Modifier.weight(1f)) {
                             Column(Modifier.padding(14.dp)) {
                                 Text("${rows.size}", style = MaterialTheme.typography.headlineSmall)
-                                Hint("条睡眠记录")
+                                Hint(s.sleepRecordsLabel)
                             }
                         }
                         Card(Modifier.weight(1f)) {
                             Column(Modifier.padding(14.dp)) {
                                 Text(
-                                    if (counted.isEmpty()) "—" else formatMinutes((counted.sum().toDouble() / counted.size).let { kotlin.math.round(it).toInt() }),
+                                    if (counted.isEmpty()) "—" else s.duration((counted.sum().toDouble() / counted.size).let { kotlin.math.round(it).toInt() }),
                                     style = MaterialTheme.typography.titleLarge,
                                 )
-                                Hint("平均时长 · ${counted.size} 条可计算")
+                                Hint(s.averageLabel(counted.size))
                             }
                         }
                     }
                 }
-                item { Hint("日期是记录日期。醒来早于入睡按次日计算；只填一个时间或旧文字记录不计算时长。") }
+                item { Hint(s.sleepNote) }
                 items(rows, key = { it.first.id }) { (r, sleep, minutes) ->
                     Card(Modifier.fillMaxWidth().clickable { navigator.push(Screen.Edit(recordId = r.id)) }) {
                         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -107,11 +108,11 @@ fun SleepScreen(repository: Repository, navigator: Navigator) {
                                     else "🌙 ${sleep.start.ifEmpty { "—" }}  →  ${sleep.end.ifEmpty { "—" }}",
                                 )
                             }
-                            Text(minutes?.let { formatMinutes(it) } ?: "—")
+                            Text(minutes?.let { s.duration(it) } ?: "—")
                         }
                     }
                 }
-                if (rows.isEmpty()) item { Hint("没有符合条件的睡眠记录。") }
+                if (rows.isEmpty()) item { Hint(s.noSleepRecords) }
             }
         }
     }

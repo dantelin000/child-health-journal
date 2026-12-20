@@ -28,6 +28,3 @@ fun occurredDate(value: String): LocalDate? = runCatching { LocalDate.parse(valu
 
 fun displayOccurred(value: String): String = value.take(16).replace('T', ' ')
 
-private val WEEKDAYS = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
-
-fun weekdayLabel(date: LocalDate): String = WEEKDAYS[date.dayOfWeek.ordinal]

@@ -10,8 +10,8 @@ private fun ascii(text: String) = text.encodeToByteArray()
 
 /** Same checks as the web version: extension must match the file signature. Not a virus scan. */
 fun validateAttachment(filename: String, bytes: ByteArray): String {
-    if (bytes.isEmpty()) throw UserError("病例单不能为空文件。")
-    if (bytes.size > MAX_FILE_BYTES) throw UserError("每个病例单不能超过 10 MB。")
+    if (bytes.isEmpty()) throw UserError { it.errEmptyFile }
+    if (bytes.size > MAX_FILE_BYTES) throw UserError { it.errFileTooBig }
     val clean = filename.replace('\\', '/').substringAfterLast('/')
     val dot = clean.lastIndexOf('.')
     val suffix = if (dot > 0) clean.substring(dot).lowercase() else ""
@@ -23,7 +23,7 @@ fun validateAttachment(filename: String, bytes: ByteArray): String {
         ".pdf" -> bytes.startsWith(ascii("%PDF-"))
         else -> false
     }
-    if (!valid) throw UserError("病例单仅支持 PDF、JPG、PNG 或 WebP，文件内容须与扩展名一致。")
+    if (!valid) throw UserError { it.errFileType }
     val stem = (if (dot > 0) clean.substring(0, dot) else clean)
         .filter { !it.isISOControl() }.trim(' ', '.').take(100).ifEmpty { "病例单" }
     return stem + suffix

@@ -24,9 +24,62 @@ jobs:
       - name: Build debug APK
         run: ./gradlew --no-daemon :composeApp:assembleDebug
       - name: Rename APK
-        run: cp composeApp/build/outputs/apk/debug/composeApp-debug.apk health-journal-debug.apk
+        run: cp composeApp/build/outputs/apk/debug/composeApp-debug.apk FamilyHealthRecord-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: health-journal-debug-apk
-          path: mobile/health-journal-debug.apk
+          name: FamilyHealthRecord-debug-apk
+          path: mobile/FamilyHealthRecord-debug.apk
           retention-days: 90
+
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run app tests on an Android 14 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: mobile
+          script: ./gradlew --no-daemon :composeApp:connectedDebugAndroidTest
+      - name: Report test results
+        if: always()
+        working-directory: mobile
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          total = failed = 0
+          for path in glob.glob("composeApp/build/outputs/androidTest-results/connected/**/*.xml", recursive=True):
+              for case in ET.parse(path).getroot().iter("testcase"):
+                  total += 1
+                  for problem in list(case.findall("failure")) + list(case.findall("error")):
+                      failed += 1
+                      text = (problem.text or problem.get("message") or "")[:1500]
+                      text = text.replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+                      print(f"::error title={case.get('classname')}.{case.get('name')}::{text}")
+          print(f"::notice title=Emulator tests::{total} tests, {failed} failed")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-test-results-and-screenshots
+          path: |
+            mobile/composeApp/build/outputs/androidTest-results
+            mobile/composeApp/build/outputs/connected_android_test_additional_output
+            mobile/composeApp/build/reports/androidTests
+          retention-days: 30

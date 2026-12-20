@@ -3,37 +3,45 @@ package com.dantelin.healthjournal.ui
 import com.dantelin.healthjournal.data.RecordItem
 import com.dantelin.healthjournal.domain.parseSleep
 import com.dantelin.healthjournal.domain.sleepMinutes
-import com.dantelin.healthjournal.domain.formatMinutes
+import com.dantelin.healthjournal.domain.splitSymptoms
+import com.dantelin.healthjournal.i18n.Strings
+
+/** Symptoms as shown: known quick choices in the app language, other text unchanged. */
+fun displaySymptoms(stored: String, s: Strings): String {
+    val (chosen, details) = splitSymptoms(stored)
+    if (chosen.isEmpty()) return stored
+    val labels = com.dantelin.healthjournal.domain.SYMPTOM_OPTIONS.filter { it.key in chosen }
+        .joinToString(s.listSep) { s.symptomLabel(it.key) }
+    return listOf(labels, details).filter { it.isNotBlank() }.joinToString("\n")
+}
 
 /** Short lines shown on list cards; full text stays in the record itself. */
-fun summaryLines(record: RecordItem): List<Pair<String, String>> {
+fun summaryLines(record: RecordItem, s: Strings): List<Pair<String, String>> {
     val lines = mutableListOf<Pair<String, String>>()
-    if (record.temperature.isNotBlank()) lines += "体温" to record.temperature
-    if (record.symptoms.isNotBlank()) lines += "症状" to record.symptoms.replace('\n', '；')
+    fun add(label: String, text: String) { lines += label to text }
+    if (record.temperature.isNotBlank()) add(s.temperature, record.temperature)
+    if (record.symptoms.isNotBlank()) add(s.symptoms, displaySymptoms(record.symptoms, s).replace("\n", "; "))
     if (record.sleepTime.isNotBlank()) {
         val sleep = parseSleep(record.sleepTime)
         val text = if (sleep.legacy.isNotEmpty()) sleep.legacy else buildString {
-            if (sleep.start.isNotEmpty()) append("入睡 ${sleep.start}")
-            if (sleep.end.isNotEmpty()) { if (isNotEmpty()) append("，"); append("醒来 ${sleep.end}") }
-            sleepMinutes(sleep.start, sleep.end)?.let { append("（${formatMinutes(it)}）") }
+            if (sleep.start.isNotEmpty()) append("${s.asleepAt} ${sleep.start}")
+            if (sleep.end.isNotEmpty()) { if (isNotEmpty()) append(", "); append("${s.awakeAt} ${sleep.end}") }
+            sleepMinutes(sleep.start, sleep.end)?.let { append(" (${s.duration(it)})") }
         }
-        lines += "睡眠" to text
+        add(s.sleep, text)
     }
-    if (record.medication.isNotBlank()) lines += "用药" to record.medication
-    if (record.care.isNotBlank()) lines += "就医" to record.care
-    if (record.notes.isNotBlank()) lines += "备注" to record.notes
-    return lines
+    if (record.medication.isNotBlank()) add(s.medicationField, record.medication)
+    if (record.care.isNotBlank()) add(s.care, record.care)
+    if (record.notes.isNotBlank()) add(s.notesField, record.notes)
+    return lines.map { (label, text) -> (label + s.colon) to text }
 }
 
-fun shortSummary(record: RecordItem): String =
-    summaryLines(record).firstOrNull()?.let { "${it.first}：${it.second}" } ?: "（无内容）"
-
 /** Keyword match over the same fields as the web search, case-insensitive. */
-fun matches(record: RecordItem, keyword: String, memberLabel: String): Boolean {
+fun matches(record: RecordItem, keyword: String, memberLabel: String, s: Strings): Boolean {
     if (keyword.isBlank()) return true
     val k = keyword.trim().lowercase()
     return listOf(
-        memberLabel, record.child, record.temperature, record.symptoms, record.medication, record.care,
-        record.notes, record.sleepTime, record.attachmentNames,
+        memberLabel, record.child, record.temperature, record.symptoms, displaySymptoms(record.symptoms, s),
+        record.medication, record.care, record.notes, record.sleepTime, record.attachmentNames,
     ).any { it.lowercase().contains(k) }
 }

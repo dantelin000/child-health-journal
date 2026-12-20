@@ -35,6 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -44,17 +45,20 @@ import com.dantelin.healthjournal.data.UserError
 import com.dantelin.healthjournal.domain.today
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import com.dantelin.healthjournal.i18n.LocalStrings
+import com.dantelin.healthjournal.i18n.AppLanguage
 
 @Composable
 fun SettingsScreen(repository: Repository, platform: PlatformActions, navigator: Navigator) {
+    val s = LocalStrings.current
     val members by repository.members.collectAsState(emptyList())
     var lock by remember { mutableStateOf(platform.lockEnabled) }
-    ScreenScaffold("设置", onBack = { navigator.back() }) { padding ->
+    ScreenScaffold(s.settings, onBack = { navigator.back() }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            SectionTitle("我的家人（${members.size} 位）")
+            SectionTitle(s.membersCount(members.size))
             members.forEach { m ->
                 Card(Modifier.fillMaxWidth().clickable { navigator.push(Screen.MemberEdit(m.id)) }) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -65,31 +69,40 @@ fun SettingsScreen(repository: Repository, platform: PlatformActions, navigator:
                             if (sub.isNotEmpty()) Hint(sub)
                             if (m.notes.isNotBlank()) Hint(m.notes, Modifier.padding(top = 2.dp))
                         }
-                        Icon(Icons.Default.ChevronRight, "编辑")
+                        Icon(Icons.Default.ChevronRight, s.edit)
                     }
                 }
             }
             OutlinedButton(onClick = { navigator.push(Screen.MemberEdit()) }) {
-                Icon(Icons.Default.Add, null); Text("添加家人", Modifier.padding(start = 6.dp))
+                Icon(Icons.Default.Add, null); Text(s.addMember, Modifier.padding(start = 6.dp))
             }
 
-            SectionTitle("安全")
+            SectionTitle(s.language)
+            var language by remember { mutableStateOf(platform.language) }
+            DropdownField(
+                s.language,
+                language,
+                AppLanguage.entries.map { Choice(it, if (it == AppLanguage.SYSTEM) s.followSystem else it.nativeName) },
+                Modifier.fillMaxWidth(),
+            ) { language = it; platform.language = it }
+
+            SectionTitle(s.security)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("打开 app 时要求解锁")
-                    Hint(if (platform.lockSupported) "用指纹、面容或手机锁屏密码。" else "手机还没设锁屏密码，暂时不能使用。")
+                    Text(s.lockOnOpen)
+                    Hint(if (platform.lockSupported) s.lockSupported else s.lockUnsupported)
                 }
                 Switch(lock, { lock = it; platform.lockEnabled = it }, enabled = platform.lockSupported)
             }
-            Hint("所有记录和病例单都加密保存在这台手机里，不会上传到任何服务器。卸载 app 会删除全部数据，换手机或卸载前请先导出备份。")
+            Hint(s.privacyNote)
 
-            SectionTitle("记录转移")
+            SectionTitle(s.transfer)
             Card(Modifier.fillMaxWidth().clickable { navigator.push(Screen.Transfer) }) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.SwapHoriz, null)
                     Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                        Text("备份、换手机、导入旧数据", fontWeight = FontWeight.SemiBold)
-                        Hint("导出加密备份文件，在新手机导入；也可以导入旧服务器的数据库。")
+                        Text(s.transferEntry, fontWeight = FontWeight.SemiBold)
+                        Hint(s.transferEntryHint)
                     }
                     Icon(Icons.Default.ChevronRight, null)
                 }
@@ -100,6 +113,7 @@ fun SettingsScreen(repository: Repository, platform: PlatformActions, navigator:
 
 @Composable
 fun MemberEditScreen(repository: Repository, navigator: Navigator, memberId: Long?) {
+    val s = LocalStrings.current
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf("") }
     var relationship by remember { mutableStateOf("") }
@@ -115,34 +129,34 @@ fun MemberEditScreen(repository: Repository, navigator: Navigator, memberId: Lon
         }
     }
 
-    ScreenScaffold(if (memberId == null) "添加家人" else "编辑家人", onBack = { navigator.back() }) { padding ->
+    ScreenScaffold(if (memberId == null) s.addMember else s.editMember, onBack = { navigator.back() }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-            OutlinedTextField(name, { name = it.take(100) }, label = { Text("家人称呼 *") },
-                placeholder = { Text("例如：自己、妈妈、小宝") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(relationship, { relationship = it.take(100) }, label = { Text("与我的关系") },
-                placeholder = { Text("例如：本人、母亲、女儿") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            PickerField("出生日期", birthday, modifier = Modifier.fillMaxWidth(), onClear = { birthday = "" }) { pickBirthday = true }
-            OutlinedTextField(notes, { notes = it.take(2000) }, label = { Text("健康备注") },
-                placeholder = { Text("过敏史、慢性病或其他需要留意的信息") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(name, { name = it.take(100) }, label = { Text(s.memberName) },
+                placeholder = { Text(s.memberNameHint) }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("memberName"))
+            OutlinedTextField(relationship, { relationship = it.take(100) }, label = { Text(s.relationship) },
+                placeholder = { Text(s.relationshipHint) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            PickerField(s.birthday, birthday, modifier = Modifier.fillMaxWidth(), onClear = { birthday = "" }) { pickBirthday = true }
+            OutlinedTextField(notes, { notes = it.take(2000) }, label = { Text(s.healthNotes) },
+                placeholder = { Text(s.healthNotesHint) }, minLines = 3, modifier = Modifier.fillMaxWidth())
             Button(onClick = {
                 scope.launch {
                     try {
                         repository.saveMember(memberId, name, relationship, birthday, notes)
                         navigator.pop()
                     } catch (failure: UserError) {
-                        error = failure.message ?: ""
+                        error = failure.text(s)
                     }
                 }
-            }, modifier = Modifier.fillMaxWidth()) { Text("保存家人") }
+            }, modifier = Modifier.fillMaxWidth()) { Text(s.saveMember) }
             if (memberId != null) {
                 TextButton(onClick = { confirmDelete = true }) {
-                    Text("删除这位家人", color = MaterialTheme.colorScheme.error)
+                    Text(s.deleteMember, color = MaterialTheme.colorScheme.error)
                 }
-                Hint("只有还没有任何记录的家人可以删除。改称呼后，旧记录里的原称呼仍会保留。")
+                Hint(s.deleteMemberHint)
             }
         }
     }
@@ -152,13 +166,13 @@ fun MemberEditScreen(repository: Repository, navigator: Navigator, memberId: Lon
         }
     }
     if (confirmDelete) {
-        ConfirmDialog("删除这位家人？", "删除后不能恢复。", "删除", danger = true, onDismiss = { confirmDelete = false }) {
+        ConfirmDialog(s.deleteMemberTitle, s.cannotUndo, s.delete, danger = true, onDismiss = { confirmDelete = false }) {
             scope.launch {
                 try {
                     repository.deleteMember(memberId!!)
                     navigator.pop()
                 } catch (failure: UserError) {
-                    error = failure.message ?: ""
+                    error = failure.text(s)
                 }
             }
         }
@@ -167,6 +181,7 @@ fun MemberEditScreen(repository: Repository, navigator: Navigator, memberId: Lon
 
 @Composable
 fun TransferScreen(platform: PlatformActions, navigator: Navigator) {
+    val s = LocalStrings.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -176,33 +191,33 @@ fun TransferScreen(platform: PlatformActions, navigator: Navigator) {
         busy = label
         scope.launch {
             try {
-                action()?.let { result = "完成" to it }
+                action()?.let { result = s.done to it }
             } catch (failure: UserError) {
-                result = "没有完成" to (failure.message ?: "")
+                result = s.notDone to failure.text(s)
             } catch (failure: Exception) {
-                result = "没有完成" to "出错了：${failure.message ?: failure::class.simpleName}"
+                result = s.notDone to s.errorWith(failure.message ?: failure::class.simpleName ?: "")
             } finally {
                 busy = null
             }
         }
     }
 
-    ScreenScaffold("记录转移", onBack = { navigator.back() }) { padding ->
+    ScreenScaffold(s.transfer, onBack = { navigator.back() }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            SectionTitle("导出加密备份")
-            Hint("把全部家人、记录和病例单打包成一个 .chjbackup 文件，用你设定的密码加密。可以存到电脑、网盘，或发到新手机。忘记密码就无法恢复。")
-            Button(onClick = { askPassword = "export" }) { Text("导出备份文件") }
+            SectionTitle(s.exportTitle)
+            Hint(s.exportHint)
+            Button(onClick = { askPassword = "export" }) { Text(s.exportButton) }
 
-            SectionTitle("导入备份（换手机）")
-            Hint("选择之前导出的 .chjbackup 文件并输入密码。会合并到本机，已经存在的同一条记录不会重复导入。安卓和以后的 iOS 版用同一种文件。")
-            OutlinedButton(onClick = { askPassword = "import" }) { Text("导入备份文件") }
+            SectionTitle(s.importTitle)
+            Hint(s.importHint)
+            OutlinedButton(onClick = { askPassword = "import" }) { Text(s.importButton) }
 
-            SectionTitle("从旧服务器导入")
-            Hint("在服务器上找到数据库文件（默认 /var/lib/child-health/health.sqlite3，或每日备份目录里的快照），传到手机后在这里选择。家人、记录和病例单会全部带入；账号和登录信息不会导入。可以重复导入，不会产生重复记录。")
-            OutlinedButton(onClick = { run("正在导入旧数据…") { platform.importServerDatabase() } }) { Text("选择服务器数据库文件") }
+            SectionTitle(s.serverTitle)
+            Hint(s.serverHint)
+            OutlinedButton(onClick = { run(s.importingServer) { platform.importServerDatabase() } }) { Text(s.serverButton) }
         }
     }
 
@@ -212,8 +227,8 @@ fun TransferScreen(platform: PlatformActions, navigator: Navigator) {
             onDismiss = { askPassword = null },
         ) { password ->
             askPassword = null
-            if (mode == "export") run("正在加密导出…") { platform.exportBackup(password) }
-            else run("正在解密导入…") { platform.importBackup(password) }
+            if (mode == "export") run(s.exporting) { platform.exportBackup(password) }
+            else run(s.importing) { platform.importBackup(password) }
         }
     }
     busy?.let { BusyOverlay(it) }
@@ -222,31 +237,32 @@ fun TransferScreen(platform: PlatformActions, navigator: Navigator) {
 
 @Composable
 private fun PasswordDialog(confirmTwice: Boolean, onDismiss: () -> Unit, onDone: (String) -> Unit) {
+    val s = LocalStrings.current
     var first by remember { mutableStateOf("") }
     var second by remember { mutableStateOf("") }
     val problem = when {
-        first.length < 6 -> "密码至少 6 位。"
-        confirmTwice && first != second -> "两次输入的密码不一样。"
+        first.length < 6 -> s.passwordTooShort
+        confirmTwice && first != second -> s.passwordMismatch
         else -> null
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (confirmTwice) "设置备份密码" else "输入备份密码") },
+        title = { Text(if (confirmTwice) s.setBackupPassword else s.enterBackupPassword) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(first, { first = it }, label = { Text("密码") }, singleLine = true,
+                OutlinedTextField(first, { first = it }, label = { Text(s.password) }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                 if (confirmTwice) {
-                    OutlinedTextField(second, { second = it }, label = { Text("再输入一次") }, singleLine = true,
+                    OutlinedTextField(second, { second = it }, label = { Text(s.passwordAgain) }, singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                    Hint("请记好这个密码，导入时需要。忘记就无法恢复。")
+                    Hint(s.passwordRemember)
                 }
                 if (first.isNotEmpty() && problem != null) Hint(problem)
             }
         },
-        confirmButton = { TextButton(onClick = { onDone(first) }, enabled = problem == null) { Text("继续") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        confirmButton = { TextButton(onClick = { onDone(first) }, enabled = problem == null) { Text(s.continueLabel) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
     )
 }

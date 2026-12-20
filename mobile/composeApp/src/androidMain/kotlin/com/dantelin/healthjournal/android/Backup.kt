@@ -135,21 +135,27 @@ private class DecryptingStream(private val input: DataInputStream, password: Str
 
     init {
         val magic = ByteArray(MAGIC.size)
-        try { input.readFully(magic) } catch (ignored: EOFException) { throw UserError("这不是家庭健康记录的备份文件。") }
-        if (!magic.contentEquals(MAGIC)) throw UserError("这不是家庭健康记录的备份文件。")
+        try { input.readFully(magic) } catch (ignored: EOFException) { throw UserError { it.errNotBackup } }
+        if (!magic.contentEquals(MAGIC)) throw UserError { it.errNotBackup }
         val iterations = input.readInt()
-        if (iterations !in 100_000..5_000_000) throw UserError("备份文件已损坏。")
+        if (iterations !in 100_000..5_000_000) throw UserError { it.errBackupDamaged }
         val salt = ByteArray(16).also { input.readFully(it) }
         header = magic + ByteBuffer.allocate(4).putInt(iterations).array() + salt
         key = deriveKey(password, salt, iterations)
     }
 
-    private fun next(): Boolean {
+    private fun next(): Boolean = try {
+        readChunk()
+    } catch (ignored: EOFException) {
+        throw UserError { it.errBackupIncomplete }
+    }
+
+    private fun readChunk(): Boolean {
         if (finished) return false
         val flag = input.read()
-        if (flag == -1) throw UserError("备份文件不完整，可能没有传完。")
+        if (flag == -1) throw UserError { it.errBackupIncomplete }
         val length = input.readInt()
-        if (flag !in 0..1 || length !in 16..(CHUNK + 16)) throw UserError("备份文件已损坏。")
+        if (flag !in 0..1 || length !in 16..(CHUNK + 16)) throw UserError { it.errBackupDamaged }
         val iv = ByteArray(12).also { input.readFully(it) }
         val sealed = ByteArray(length).also { input.readFully(it) }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -158,13 +164,13 @@ private class DecryptingStream(private val input: DataInputStream, password: Str
         plain = try {
             cipher.doFinal(sealed)
         } catch (ignored: AEADBadTagException) {
-            throw UserError(if (index == 0L) "密码不对，或者备份文件已损坏。" else "备份文件已损坏。")
+            throw UserError { if (index == 0L) it.errBackupPassword else it.errBackupDamaged }
         }
         index++
         pos = 0
         if (flag == 1) {
             finished = true
-            if (input.read() != -1) throw UserError("备份文件已损坏。")
+            if (input.read() != -1) throw UserError { it.errBackupDamaged }
         }
         return true
     }
@@ -185,6 +191,8 @@ private class DecryptingStream(private val input: DataInputStream, password: Str
 
     override fun close() = input.close()
 }
+
+data class ImportCounts(val added: Int, val documents: Int, val skipped: Int, val members: Int)
 
 object BackupCodec {
     /** Writes every member, record and document. Returns "members / records / documents" counts. */
@@ -227,14 +235,14 @@ object BackupCodec {
     }
 
     /** Merges a backup into this phone. Records already here (same id) are skipped. */
-    fun import(repository: Repository, password: String, source: InputStream): String {
+    fun import(repository: Repository, password: String, source: InputStream): ImportCounts {
         val input = DataInputStream(DecryptingStream(DataInputStream(source.buffered()), password))
         input.use { data ->
             val magic = ByteArray(4).also { data.readFully(it) }
-            if (!magic.contentEquals("CHJC".toByteArray())) throw UserError("备份文件已损坏。")
-            if (data.readInt() != 1) throw UserError("这个备份来自更新版本的 app，请先升级。")
+            if (!magic.contentEquals("CHJC".toByteArray())) throw UserError { it.errBackupDamaged }
+            if (data.readInt() != 1) throw UserError { it.errBackupNewer }
             val length = data.readInt()
-            if (length !in 2..(256 * 1024 * 1024)) throw UserError("备份文件已损坏。")
+            if (length !in 2..(256 * 1024 * 1024)) throw UserError { it.errBackupDamaged }
             val body = ByteArray(length).also { data.readFully(it) }
             val manifest = json.decodeFromString(BackupManifest.serializer(), body.decodeToString())
             val memberIds = manifest.members.associate {
@@ -246,7 +254,7 @@ object BackupCodec {
             manifest.records.forEach { r ->
                 fun nextBytes(): ByteArray {
                     val size = data.readLong()
-                    if (size !in 1..MAX_ATTACHMENT) throw UserError("备份文件已损坏。")
+                    if (size !in 1..MAX_ATTACHMENT) throw UserError { it.errBackupDamaged }
                     return ByteArray(size.toInt()).also { data.readFully(it) }
                 }
                 if (repository.hasRecord(r.uid)) {
@@ -270,8 +278,8 @@ object BackupCodec {
                 documents += r.attachments.size
             }
             val end = ByteArray(4).also { data.readFully(it) }
-            if (!end.contentEquals("END!".toByteArray())) throw UserError("备份文件已损坏。")
-            return "导入了 $added 条记录、$documents 个病例单；$skipped 条本机已有，已跳过。家人共 ${manifest.members.size} 位。"
+            if (!end.contentEquals("END!".toByteArray())) throw UserError { it.errBackupDamaged }
+            return ImportCounts(added, documents, skipped, manifest.members.size)
         }
     }
 }

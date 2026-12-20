@@ -48,6 +48,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
+import com.dantelin.healthjournal.i18n.LocalStrings
 
 @Composable
 fun ScreenScaffold(
@@ -57,13 +58,14 @@ fun ScreenScaffold(
     floating: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    val s = LocalStrings.current
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
                     if (onBack != null) {
-                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, s.back) }
                     }
                 },
                 actions = { actions() },
@@ -89,6 +91,7 @@ fun PickerField(
     onClear: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    val s = LocalStrings.current
     Box(modifier) {
         OutlinedTextField(
             value = value,
@@ -98,7 +101,7 @@ fun PickerField(
             placeholder = { Text(placeholder) },
             trailingIcon = {
                 if (onClear != null && value.isNotEmpty()) {
-                    IconButton(onClick = onClear) { Icon(Icons.Default.Clear, "清除") }
+                    IconButton(onClick = onClear) { Icon(Icons.Default.Clear, s.clear) }
                 } else {
                     Icon(Icons.Default.ArrowDropDown, null)
                 }
@@ -122,9 +125,10 @@ fun <T> DropdownField(
     modifier: Modifier = Modifier,
     onSelect: (T) -> Unit,
 ) {
+    val s = LocalStrings.current
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        PickerField(label, choices.firstOrNull { it.value == selected }?.label ?: "请选择", onClick = { open = true })
+        PickerField(label, choices.firstOrNull { it.value == selected }?.label ?: s.pleaseChoose, onClick = { open = true })
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             choices.forEach { choice ->
                 DropdownMenuItem(text = { Text(choice.label) }, onClick = { open = false; onSelect(choice.value) })
@@ -140,6 +144,7 @@ fun pickerMillisToDate(millis: Long): LocalDate =
 
 @Composable
 fun DatePickDialog(initial: LocalDate?, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit) {
+    val s = LocalStrings.current
     val state = rememberDatePickerState(initialSelectedDateMillis = initial?.toPickerMillis())
     DatePickerDialog(
         onDismissRequest = onDismiss,
@@ -147,19 +152,20 @@ fun DatePickDialog(initial: LocalDate?, onDismiss: () -> Unit, onPick: (LocalDat
             TextButton(onClick = {
                 state.selectedDateMillis?.let { onPick(pickerMillisToDate(it)) }
                 onDismiss()
-            }) { Text("确定") }
+            }) { Text(s.ok) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
     ) { DatePicker(state) }
 }
 
 @Composable
 fun TimePickDialog(hour: Int, minute: Int, onDismiss: () -> Unit, onPick: (Int, Int) -> Unit) {
+    val s = LocalStrings.current
     val state = rememberTimePickerState(initialHour = hour, initialMinute = minute, is24Hour = true)
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = { onPick(state.hour, state.minute); onDismiss() }) { Text("确定") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        confirmButton = { TextButton(onClick = { onPick(state.hour, state.minute); onDismiss() }) { Text(s.ok) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
         text = { TimePicker(state) },
     )
 }
@@ -168,11 +174,12 @@ fun clock(hour: Int, minute: Int) = "${hour.toString().padStart(2, '0')}:${minut
 
 @Composable
 fun MessageDialog(title: String, message: String, onDismiss: () -> Unit) {
+    val s = LocalStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(message) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("知道了") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(s.gotIt) } },
     )
 }
 
@@ -185,6 +192,7 @@ fun ConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val s = LocalStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -194,7 +202,7 @@ fun ConfirmDialog(
                 Text(confirm, color = if (danger) MaterialTheme.colorScheme.error else Color.Unspecified)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(s.cancel) } },
     )
 }
 

@@ -47,13 +47,12 @@ import com.dantelin.healthjournal.data.RecordItem
 import com.dantelin.healthjournal.data.Repository
 import com.dantelin.healthjournal.domain.occurredDate
 import com.dantelin.healthjournal.domain.today
-import com.dantelin.healthjournal.domain.weekdayLabel
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import com.dantelin.healthjournal.i18n.LocalStrings
 
-private val WEEK_HEAD = listOf("一", "二", "三", "四", "五", "六", "日")
 
 fun memberLabelFor(record: RecordItem, members: List<Member>): String {
     val member = members.firstOrNull { it.id == record.memberId }
@@ -62,6 +61,7 @@ fun memberLabelFor(record: RecordItem, members: List<Member>): String {
 
 @Composable
 fun HistoryScreen(repository: Repository, navigator: Navigator) {
+    val s = LocalStrings.current
     val records by repository.records.collectAsState(emptyList())
     val members by repository.members.collectAsState(emptyList())
     var tab by rememberSaveable { mutableStateOf(0) }
@@ -73,10 +73,10 @@ fun HistoryScreen(repository: Repository, navigator: Navigator) {
     var day by remember { mutableStateOf<LocalDate?>(today()) }
 
     val filtered = records.filter { r ->
-        (memberFilter == null || r.memberId == memberFilter) && matches(r, keyword, memberLabelFor(r, members))
+        (memberFilter == null || r.memberId == memberFilter) && matches(r, keyword, memberLabelFor(r, members), s)
     }
 
-    ScreenScaffold("历史记录", onBack = { navigator.back() }) { padding ->
+    ScreenScaffold(s.history, onBack = { navigator.back() }) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 0.dp, 16.dp, 32.dp),
@@ -84,13 +84,13 @@ fun HistoryScreen(repository: Repository, navigator: Navigator) {
         ) {
             item {
                 TabRow(selectedTabIndex = tab) {
-                    Tab(tab == 0, { tab = 0 }, text = { Text("月历") })
-                    Tab(tab == 1, { tab = 1 }, text = { Text("列表搜索") })
+                    Tab(tab == 0, { tab = 0 }, text = { Text(s.calendar) })
+                    Tab(tab == 1, { tab = 1 }, text = { Text(s.listSearch) })
                 }
             }
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(memberFilter == null, { memberFilter = null }, label = { Text("全部家人") })
+                    FilterChip(memberFilter == null, { memberFilter = null }, label = { Text(s.allMembers) })
                     members.forEach { m ->
                         FilterChip(
                             memberFilter == m.id,
@@ -103,8 +103,8 @@ fun HistoryScreen(repository: Repository, navigator: Navigator) {
             }
             item {
                 OutlinedTextField(
-                    keyword, { keyword = it.take(200) }, label = { Text("关键词") },
-                    placeholder = { Text("症状、用药、病例单文件名…") }, singleLine = true,
+                    keyword, { keyword = it.take(200) }, label = { Text(s.keyword) },
+                    placeholder = { Text(s.keywordHint) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -114,14 +114,14 @@ fun HistoryScreen(repository: Repository, navigator: Navigator) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { month = month.minus(DatePeriod(months = 1)) }) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "上个月")
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, s.prevMonth)
                         }
-                        Text("${month.year} 年 ${month.monthNumber} 月", style = MaterialTheme.typography.titleMedium,
+                        Text(s.monthTitle(month.year, month.monthNumber), style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
                         IconButton(onClick = { month = month.plus(DatePeriod(months = 1)) }) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "下个月")
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, s.nextMonth)
                         }
-                        TextButton(onClick = { val t = today(); month = LocalDate(t.year, t.month, 1); day = t }) { Text("本月") }
+                        TextButton(onClick = { val t = today(); month = LocalDate(t.year, t.month, 1); day = t }) { Text(s.thisMonth) }
                     }
                 }
                 item { MonthGrid(month, byDay, day) { day = it } }
@@ -130,24 +130,24 @@ fun HistoryScreen(repository: Repository, navigator: Navigator) {
                     item {
                         if (latest != null) {
                             TextButton(onClick = { month = LocalDate(latest.year, latest.month, 1); day = latest }) {
-                                Text("本月没有匹配，跳到最近匹配的 ${latest.year}-${latest.monthNumber} 月")
+                                Text(s.jumpToLatest(latest.year, latest.monthNumber))
                             }
-                        } else Hint("没有符合条件的记录。")
+                        } else Hint(s.noMatches)
                     }
                 }
                 val selected = day
                 if (selected != null && selected.year == month.year && selected.month == month.month) {
                     val list = byDay[selected].orEmpty().sortedBy { it.occurred }
-                    item { SectionTitle("$selected ${weekdayLabel(selected)} · ${list.size} 条") }
+                    item { SectionTitle(s.dayTitle(selected.toString(), s.weekdays[selected.dayOfWeek.ordinal], list.size)) }
                     items(list, key = { it.id }) { RecordCard(it) { navigator.push(Screen.Edit(recordId = it.id)) } }
                 }
             } else {
                 item {
                     var picking by remember { mutableStateOf<String?>(null) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PickerField("开始日期", start?.toString() ?: "", modifier = Modifier.weight(1f),
+                        PickerField(s.startDate, start?.toString() ?: "", modifier = Modifier.weight(1f),
                             onClear = { start = null }) { picking = "start" }
-                        PickerField("结束日期", end?.toString() ?: "", modifier = Modifier.weight(1f),
+                        PickerField(s.endDate, end?.toString() ?: "", modifier = Modifier.weight(1f),
                             onClear = { end = null }) { picking = "end" }
                     }
                     when (picking) {
@@ -160,8 +160,8 @@ fun HistoryScreen(repository: Repository, navigator: Navigator) {
                     d != null && (start == null || d >= start!!) && (end == null || d <= end!!)
                 }
                 item {
-                    if (start != null && end != null && start!! > end!!) Text("开始日期不能晚于结束日期。", color = MaterialTheme.colorScheme.error)
-                    else Hint("共 ${list.size} 条")
+                    if (start != null && end != null && start!! > end!!) Text(s.startAfterEnd, color = MaterialTheme.colorScheme.error)
+                    else Hint(s.total(list.size))
                 }
                 items(list, key = { it.id }) { RecordCard(it) { navigator.push(Screen.Edit(recordId = it.id)) } }
             }
@@ -176,6 +176,7 @@ private fun MonthGrid(
     selected: LocalDate?,
     onPick: (LocalDate) -> Unit,
 ) {
+    val s = LocalStrings.current
     val first = LocalDate(month.year, month.month, 1)
     val lead = first.dayOfWeek.ordinal // Monday = 0
     val next = first.plus(DatePeriod(months = 1))
@@ -184,7 +185,7 @@ private fun MonthGrid(
     val now = today()
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth()) {
-            WEEK_HEAD.forEach { Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall) }
+            s.weekHead.forEach { Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall) }
         }
         cells.chunked(7).forEach { week ->
             Row(Modifier.fillMaxWidth()) {

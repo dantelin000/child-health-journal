@@ -17,9 +17,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.dantelin.healthjournal.data.Repository
+import com.dantelin.healthjournal.i18n.LocalStrings
+import com.dantelin.healthjournal.i18n.Strings
+import androidx.compose.runtime.CompositionLocalProvider
 
 @Composable
-fun App(repository: Repository, platform: PlatformActions, navigator: Navigator = remember { Navigator() }) {
+fun App(
+    repository: Repository,
+    platform: PlatformActions,
+    strings: Strings,
+    navigator: Navigator = remember { Navigator() },
+) = CompositionLocalProvider(LocalStrings provides strings) {
     HealthTheme {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when (val screen = navigator.current) {
@@ -36,7 +44,8 @@ fun App(repository: Repository, platform: PlatformActions, navigator: Navigator 
 }
 
 @Composable
-fun LockScreen(onUnlock: () -> Unit) {
+fun LockScreen(strings: Strings, onUnlock: () -> Unit) {
+    val s = strings
     HealthTheme {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(
@@ -45,9 +54,9 @@ fun LockScreen(onUnlock: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(Icons.Default.Lock, null, tint = MaterialTheme.colorScheme.primary)
-                Text("家庭健康记录已锁定", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(16.dp))
-                Text("用指纹、面容或手机锁屏密码解锁。", style = MaterialTheme.typography.bodyMedium)
-                Button(onClick = onUnlock, modifier = Modifier.padding(top = 24.dp)) { Text("解锁") }
+                Text(s.lockedTitle, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(16.dp))
+                Text(s.lockedBody, style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = onUnlock, modifier = Modifier.padding(top = 24.dp)) { Text(s.unlock) }
             }
         }
     }

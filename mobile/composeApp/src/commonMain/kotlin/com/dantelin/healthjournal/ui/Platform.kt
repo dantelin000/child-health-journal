@@ -1,6 +1,7 @@
 package com.dantelin.healthjournal.ui
 
 import com.dantelin.healthjournal.data.NewAttachment
+import com.dantelin.healthjournal.i18n.AppLanguage
 
 /** Things only the phone's own system can do; Android implements it now, iOS later. */
 interface PlatformActions {
@@ -26,4 +27,7 @@ interface PlatformActions {
     val lockSupported: Boolean
 
     var lockEnabled: Boolean
+
+    /** The language chosen in Settings; SYSTEM follows the phone. */
+    var language: AppLanguage
 }

@@ -60,4 +60,7 @@ interface AttachmentStore {
     fun delete(key: String)
 }
 
-class UserError(message: String) : Exception(message)
+/** A problem the user can fix; the text is chosen in the app's current language. */
+class UserError(val text: (com.dantelin.healthjournal.i18n.Strings) -> String) : Exception() {
+    override val message: String get() = text(com.dantelin.healthjournal.i18n.ZhHans)
+}

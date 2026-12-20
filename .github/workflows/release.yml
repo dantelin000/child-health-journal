@@ -66,7 +66,7 @@ jobs:
         run: |
           ./gradlew --no-daemon :composeApp:assembleRelease
           test -f composeApp/build/outputs/apk/release/composeApp-release.apk
-          cp composeApp/build/outputs/apk/release/composeApp-release.apk "health-journal-${{ steps.version.outputs.tag }}.apk"
+          cp composeApp/build/outputs/apk/release/composeApp-release.apk "FamilyHealthRecord-${{ steps.version.outputs.tag }}.apk"
       - name: Remove signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/release.p12"
@@ -76,7 +76,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
         run: |
-          gh release create "$TAG" "health-journal-$TAG.apk" \
+          gh release create "$TAG" "FamilyHealthRecord-$TAG.apk" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "家庭健康记录 安卓版 $TAG" \

@@ -34,17 +34,17 @@ class Repository(private val db: HealthDb, private val store: AttachmentStore) {
 
     suspend fun saveMember(id: Long?, name: String, relationship: String, birthday: String, notes: String) = io {
         val cleanName = name.trim()
-        if (cleanName.isEmpty() || cleanName.length > 100) throw UserError("请填写家人称呼（不超过 100 字）。")
-        if (relationship.length > 100) throw UserError("关系不能超过 100 字。")
-        if (notes.length > 2000) throw UserError("健康备注不能超过 2000 字。")
+        if (cleanName.isEmpty() || cleanName.length > 100) throw UserError { it.errMemberName }
+        if (relationship.length > 100) throw UserError { it.errRelationship }
+        if (notes.length > 2000) throw UserError { it.errHealthNotes }
         val other = q.memberByName(cleanName).executeAsOneOrNull()
-        if (other != null && other.id != id) throw UserError("已经有叫“$cleanName”的家人，请换一个称呼。")
+        if (other != null && other.id != id) throw UserError { it.errMemberExists(cleanName) }
         if (id == null) q.insertMember(cleanName, relationship.trim(), birthday, notes.trim())
         else q.updateMember(cleanName, relationship.trim(), birthday, notes.trim(), id)
     }
 
     suspend fun deleteMember(id: Long) = io {
-        if (q.memberRecordCount(id).executeAsOne() > 0) throw UserError("这位家人还有记录，不能删除。")
+        if (q.memberRecordCount(id).executeAsOne() > 0) throw UserError { it.errMemberHasRecords }
         q.deleteMember(id)
     }
 
@@ -74,15 +74,15 @@ class Repository(private val db: HealthDb, private val store: AttachmentStore) {
         added: List<NewAttachment>,
         removed: Set<Long>,
     ): Long = io {
-        if (parseOccurred(draft.occurred) == null) throw UserError("请填写有效的记录时间。")
+        if (parseOccurred(draft.occurred) == null) throw UserError { it.errOccurred }
         val member = draft.memberId?.let { q.memberById(it).executeAsOneOrNull() }
-        if (draft.memberId != null && member == null) throw UserError("请选择家人。")
-        if (member == null && (id == null || draft.child.isBlank())) throw UserError("请选择家人；还没有家人时，请先到设置中添加。")
+        if (draft.memberId != null && member == null) throw UserError { it.errChooseMember }
+        if (member == null && (id == null || draft.child.isBlank())) throw UserError { it.errChooseMember }
         val texts = listOf(draft.temperature, draft.symptoms, draft.medication, draft.care, draft.notes, draft.sleepTime)
-        if (texts.any { it.length > 4000 }) throw UserError("每项内容不能超过 4000 字。")
+        if (texts.any { it.length > 4000 }) throw UserError { it.errFieldTooLong }
         val existing = id?.let { q.attachmentCount(it).executeAsOne() } ?: 0L
         if (existing - removed.size + added.size > MAX_RECORD_ATTACHMENTS) {
-            throw UserError("每条记录最多保存 20 个病例单，请新建另一条记录。")
+            throw UserError { it.errTooManyFiles }
         }
         val now = nowStamp()
         val written = added.map { newKey() to it }
