@@ -51,7 +51,7 @@ class AppFlowTest {
         setContent { App(repository, platform, stringsFor(platform.language, "en-AU"), Navigator()) }
 
         fun waitFor(text: String, substring: Boolean = false) =
-            waitUntil(timeoutMillis = 10_000) { onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("text '$text' shown", 10_000) { onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty() }
 
         // Add a family member.
         onNodeWithContentDescription(s.settings).performClick()
@@ -78,7 +78,7 @@ class AppFlowTest {
         waitFor(s.checkCopiedRecord)
         onNodeWithText(s.save).performClick()
         waitFor(s.copyLast)
-        waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("38.2 °C", substring = true).fetchSemanticsNodes().size == 2 }
+        waitUntil("two records", 10_000) { onAllNodesWithText("38.2 °C", substring = true).fetchSemanticsNodes().size == 2 }
         onAllNodesWithText("38.2 °C", substring = true).assertCountEquals(2)
 
         // History and sleep report open.

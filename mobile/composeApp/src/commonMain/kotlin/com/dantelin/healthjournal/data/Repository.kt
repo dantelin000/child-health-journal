@@ -135,9 +135,14 @@ class Repository(private val db: HealthDb, private val store: AttachmentStore) {
     /** Finds a family member by name, creating it when missing. Existing details are kept. */
     fun importMember(name: String, relationship: String, birthday: String, notes: String): Long {
         val clean = name.trim().take(100).ifEmpty { "未命名" }
-        q.memberByName(clean).executeAsOneOrNull()?.let { return it.id }
-        q.insertMember(clean, relationship.take(100), birthday, notes.take(2000))
-        return q.lastId().executeAsOne()
+        // One transaction, so last_insert_rowid() is read on the connection that inserted
+        // (the iOS driver reads outside transactions on a separate connection).
+        return db.transactionWithResult {
+            q.memberByName(clean).executeAsOneOrNull()?.id ?: run {
+                q.insertMember(clean, relationship.take(100), birthday, notes.take(2000))
+                q.lastId().executeAsOne()
+            }
+        }
     }
 
     fun hasRecord(uid: String): Boolean = q.recordIdByUid(uid).executeAsOneOrNull() != null
