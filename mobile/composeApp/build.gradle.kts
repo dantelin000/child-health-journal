@@ -1,4 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable
 
 plugins {
     id("com.android.application")
@@ -13,7 +15,17 @@ kotlin {
     androidTarget {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
-    // iOS targets (iosArm64 / iosSimulatorArm64) are added in the iOS phase.
+    listOf(iosArm64(), iosSimulatorArm64(), iosX64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "ComposeApp"
+            // Static: the app links SQLCipher (Swift package), which supplies the sqlite3 symbols.
+            isStatic = true
+        }
+    }
+    // Unit tests on the simulator use the system SQLite (no encryption) instead of SQLCipher.
+    targets.withType<KotlinNativeTarget>().configureEach {
+        binaries.withType<TestExecutable>().configureEach { linkerOpts("-lsqlite3") }
+    }
 
     sourceSets {
         commonMain.dependencies {
@@ -29,6 +41,17 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+        }
+        iosMain.dependencies {
+            implementation("app.cash.sqldelight:native-driver:2.0.2")
+            implementation("org.jetbrains.kotlinx:kotlinx-io-core:0.5.4")
+            // AES-GCM is not in CommonCrypto; this bundles a static OpenSSL build for it.
+            implementation("dev.whyoleg.cryptography:cryptography-core:0.4.0")
+            implementation("dev.whyoleg.cryptography:cryptography-provider-openssl3-prebuilt:0.4.0")
+        }
+        iosTest.dependencies {
+            @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+            implementation(compose.uiTest)
         }
         getByName("androidInstrumentedTest").dependencies {
             implementation("androidx.test:runner:1.6.2")
@@ -57,6 +80,8 @@ sqldelight {
             packageName.set("com.dantelin.healthjournal.db")
         }
     }
+    // iOS links SQLCipher instead of the system SQLite (see iosApp).
+    linkSqlite.set(false)
 }
 
 android {

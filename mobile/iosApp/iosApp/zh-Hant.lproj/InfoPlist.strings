@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "家庭健康記錄";
+"NSCameraUsageDescription" = "拍下病例單存進記錄。照片只加密保存在這台 iPhone 上。";
+"NSFaceIDUsageDescription" = "用 Face ID 解鎖家庭健康記錄。";

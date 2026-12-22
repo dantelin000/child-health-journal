@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [android-app]
+    branches: [android-app, ios-app]
     paths: ["mobile/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 

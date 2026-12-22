@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "Family Health Record";
+"NSCameraUsageDescription" = "Take photos of medical documents for a record. Photos stay encrypted on this iPhone.";
+"NSFaceIDUsageDescription" = "Unlock Family Health Record with Face ID.";

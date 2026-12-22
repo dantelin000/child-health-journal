@@ -169,6 +169,9 @@ interface Strings {
     val passwordRemember: String
     val openDocument: String
     val noViewer: String
+    val fromPhotos: String
+    val fromFiles: String
+    val noCamera: String
     val errMemberName: String
     val errRelationship: String
     val errHealthNotes: String
@@ -340,7 +343,7 @@ object ZhHans : Strings {
     override val exportHint = "把全部家人、记录和病例单打包成一个 .chjbackup 文件，用你设定的密码加密。可以存到电脑、网盘，或发到新手机。忘记密码就无法恢复。"
     override val exportButton = "导出备份文件"
     override val importTitle = "导入备份（换手机）"
-    override val importHint = "选择之前导出的 .chjbackup 文件并输入密码。会合并到本机，已经存在的同一条记录不会重复导入。安卓和以后的 iOS 版用同一种文件。"
+    override val importHint = "选择之前导出的 .chjbackup 文件并输入密码。会合并到本机，已经存在的同一条记录不会重复导入。安卓版和 iOS 版用同一种文件。"
     override val importButton = "导入备份文件"
     override val serverTitle = "从旧服务器导入"
     override val serverHint = "在服务器上找到数据库文件（默认 /var/lib/child-health/health.sqlite3，或每日备份目录里的快照），传到手机后在这里选择。家人、记录和病例单会全部带入；账号和登录信息不会导入。可以重复导入，不会产生重复记录。"
@@ -357,6 +360,9 @@ object ZhHans : Strings {
     override val passwordRemember = "请记好这个密码，导入时需要。忘记就无法恢复。"
     override val openDocument = "打开病例单"
     override val noViewer = "手机上没有能打开这个文件的应用。"
+    override val fromPhotos = "从照片选"
+    override val fromFiles = "从文件选"
+    override val noCamera = "这台设备没有可用的相机。"
     override val errMemberName = "请填写家人称呼（不超过 100 字）。"
     override val errRelationship = "关系不能超过 100 字。"
     override val errHealthNotes = "健康备注不能超过 2000 字。"
@@ -532,7 +538,7 @@ object ZhHant : Strings {
     override val exportHint = "把全部家人、記錄和病例單打包成一個 .chjbackup 檔案，用你設定的密碼加密。可以存到電腦、雲端硬碟，或傳到新手機。忘記密碼就無法復原。"
     override val exportButton = "匯出備份檔案"
     override val importTitle = "匯入備份（換手機）"
-    override val importHint = "選擇之前匯出的 .chjbackup 檔案並輸入密碼。會合併到本機，已存在的同一筆記錄不會重複匯入。安卓和之後的 iOS 版用同一種檔案。"
+    override val importHint = "選擇之前匯出的 .chjbackup 檔案並輸入密碼。會合併到本機，已存在的同一筆記錄不會重複匯入。安卓版和 iOS 版用同一種檔案。"
     override val importButton = "匯入備份檔案"
     override val serverTitle = "從舊伺服器匯入"
     override val serverHint = "在伺服器上找到資料庫檔案（預設 /var/lib/child-health/health.sqlite3，或每日備份目錄裡的快照），傳到手機後在這裡選擇。家人、記錄和病例單會全部帶入；帳號和登入資訊不會匯入。可以重複匯入，不會產生重複記錄。"
@@ -549,6 +555,9 @@ object ZhHant : Strings {
     override val passwordRemember = "請記好這個密碼，匯入時需要。忘記就無法復原。"
     override val openDocument = "開啟病例單"
     override val noViewer = "手機上沒有能開啟這個檔案的應用程式。"
+    override val fromPhotos = "從照片選"
+    override val fromFiles = "從檔案選"
+    override val noCamera = "這台裝置沒有可用的相機。"
     override val errMemberName = "請填寫家人稱呼（不超過 100 字）。"
     override val errRelationship = "關係不能超過 100 字。"
     override val errHealthNotes = "健康備註不能超過 2000 字。"
@@ -724,7 +733,7 @@ object En : Strings {
     override val exportHint = "Packs all family members, records and documents into one .chjbackup file, encrypted with a password you choose. Keep it on a computer or cloud drive, or send it to your new phone. A forgotten password can't be recovered."
     override val exportButton = "Export backup file"
     override val importTitle = "Import backup (new phone)"
-    override val importHint = "Choose a .chjbackup file and enter its password. It is merged into this phone, and records already here are not imported twice. Android and the future iOS version use the same file."
+    override val importHint = "Choose a .chjbackup file and enter its password. It is merged into this phone, and records already here are not imported twice. The Android and iOS versions use the same file."
     override val importButton = "Import backup file"
     override val serverTitle = "Import from old server"
     override val serverHint = "Find the database file on the server (by default /var/lib/child-health/health.sqlite3, or a snapshot in the daily backup folder), copy it to your phone and choose it here. Family members, records and documents are all brought in; accounts and logins are not. Importing again won't create duplicates."
@@ -741,6 +750,9 @@ object En : Strings {
     override val passwordRemember = "Keep this password safe. You need it to import, and it can't be recovered."
     override val openDocument = "Open document"
     override val noViewer = "No app on this phone can open this file."
+    override val fromPhotos = "From Photos"
+    override val fromFiles = "From Files"
+    override val noCamera = "This device has no camera available."
     override val errMemberName = "Please enter a name (up to 100 characters)."
     override val errRelationship = "Relationship can be up to 100 characters."
     override val errHealthNotes = "Health notes can be up to 2000 characters."
