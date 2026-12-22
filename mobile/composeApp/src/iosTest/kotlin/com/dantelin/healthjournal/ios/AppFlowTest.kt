@@ -89,14 +89,14 @@ class AppFlowTest {
         waitFor(s.last30Days)
         onNodeWithContentDescription(s.back).performClick()
 
-        // Languages.
+        // Languages: the Settings dropdown is covered by the Android emulator test; here the choice
+        // is set directly and the screens must redraw in that language.
         onNodeWithContentDescription(s.settings).performClick()
-        onNodeWithText("English").performClick()
-        onNodeWithText("简体中文").performClick()
+        waitFor(s.membersCount(1))
+        runOnIdle { platform.language = AppLanguage.ZH_HANS }
         waitFor(ZhHans.settings)
         onNodeWithText(ZhHans.membersCount(1)).assertExists()
-        onNodeWithText("简体中文").performClick()
-        onNodeWithText("繁體中文").performClick()
+        runOnIdle { platform.language = AppLanguage.ZH_HANT }
         waitFor(ZhHant.settings)
         onNodeWithText(ZhHant.transferEntry).performClick()
         waitFor(ZhHant.exportButton)
