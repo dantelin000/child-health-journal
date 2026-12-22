@@ -126,9 +126,15 @@ jobs:
           PY
           xcrun simctl terminate "$UDID" "$BUNDLE" || true
 
+          # First launch draws slowly on CI simulators (no GPU); give it time, and show the lock screen once.
+          xcrun simctl launch "$UDID" "$BUNDLE" -AppleLanguages "(zh-Hans)"
+          sleep 30
+          xcrun simctl io "$UDID" screenshot "../shots/locked-zh-Hans.png"
+          xcrun simctl terminate "$UDID" "$BUNDLE"
+          # "-lock NO" turns the app lock off for this launch only (argument defaults), to show the home screen.
           for lang in en zh-Hans zh-Hant; do
-            xcrun simctl launch "$UDID" "$BUNDLE" -AppleLanguages "($lang)"
-            sleep 12
+            xcrun simctl launch "$UDID" "$BUNDLE" -AppleLanguages "($lang)" -lock NO
+            sleep 15
             xcrun simctl io "$UDID" screenshot "../shots/home-$lang.png"
             xcrun simctl spawn "$UDID" launchctl list | grep -q "$BUNDLE" || { echo "::error title=launch::app is not running after start ($lang)"; exit 1; }
             xcrun simctl terminate "$UDID" "$BUNDLE"
