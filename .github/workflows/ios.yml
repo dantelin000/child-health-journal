@@ -134,6 +134,11 @@ jobs:
             xcrun simctl terminate "$UDID" "$BUNDLE"
           done
           echo "::notice title=Launch::app started and kept running in English, Simplified and Traditional Chinese"
+          # Small copies in the log, readable where the artifact is not.
+          for shot in ../shots/*.png; do
+            sips -Z 640 "$shot" --out "$RUNNER_TEMP/small.png" >/dev/null
+            echo "SHOT_BEGIN $(basename "$shot")"; base64 -i "$RUNNER_TEMP/small.png" | fold -w 400; echo "SHOT_END"
+          done
 
       - name: Fail if the Kotlin tests failed
         if: steps.ktests.outcome == 'failure'
