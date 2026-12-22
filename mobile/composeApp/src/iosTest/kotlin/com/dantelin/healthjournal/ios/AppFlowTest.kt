@@ -48,7 +48,8 @@ class AppFlowTest {
         val repository = testRepository()
         val platform = FakePlatform()
         val s = En
-        setContent { App(repository, platform, stringsFor(platform.language, "en-AU"), Navigator()) }
+        val navigator = Navigator() // outside setContent, so a language change keeps the current screen
+        setContent { App(repository, platform, stringsFor(platform.language, "en-AU"), navigator) }
 
         fun waitFor(text: String, substring: Boolean = false) =
             waitUntil("text '$text' shown", 10_000) { onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty() }
