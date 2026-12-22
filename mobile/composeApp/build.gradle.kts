@@ -74,6 +74,15 @@ kotlin {
     }
 }
 
+// Show why a simulator test failed in the CI log.
+tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showStandardStreams = true
+    }
+}
+
 sqldelight {
     databases {
         create("HealthDb") {
