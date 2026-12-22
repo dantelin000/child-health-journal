@@ -48,7 +48,7 @@ CI：推送 `ios-app` 分支会在 GitHub 的 Mac 编译机上运行 `.github/wo
 
 ### 用免费 Apple ID 装到自己的 iPhone
 
-需要：一台 Mac（Xcode 15 或更新）、JDK 17 或更新（Android Studio 自带的也行）、数据线。
+需要：一台 Mac（Xcode 15 或更新；CI 用 Xcode 26.6 编译通过）、JDK 17 或更新（Android Studio 自带的也行，Xcode 会自动找）、数据线。
 
 1. `git clone https://github.com/dantelin000/child-health-journal.git`，切到要装的分支（例如 `git checkout ios-app`）。
 2. 打开 `mobile/iosApp/iosApp.xcodeproj`。第一次打开 Xcode 会下载 SQLCipher，需要一点时间。
